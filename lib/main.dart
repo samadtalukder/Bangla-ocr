@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'mixed_ocr_screen.dart';
 import 'tesseract_ocr_screen.dart';
 
 
@@ -17,7 +18,7 @@ class MyApp extends StatelessWidget {
       theme: ThemeData(
         primarySwatch: Colors.blue,
       ),
-      home: TesseractOCRScreen(),
+      home: TesseractMixedOCRScreen(),
     );
   }
 }
