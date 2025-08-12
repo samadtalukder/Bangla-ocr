@@ -3,9 +3,14 @@ import 'dart:io';
 import 'package:bangla_ocr/raw_text_screen.dart';
 import 'package:bangla_ocr/widget/item_info.dart';
 import 'package:bangla_ocr/widget/nid_image_capture.dart';
+import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
 import 'package:google_mlkit_text_recognition/google_mlkit_text_recognition.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:permission_handler/permission_handler.dart';
+
+import '../liveness/face_detection_page.dart';
+import '../widget/app_button.dart';
 
 class BackSideScreen extends StatefulWidget {
   const BackSideScreen({super.key});
@@ -295,22 +300,10 @@ class _BackSideScreenState extends State<BackSideScreen> {
               child: SingleChildScrollView(
                 child: Column(
                   children: [
-                    ItemInfo(
-                      label: 'ঠিকানা',
-                      value: _address,
-                    ),
-                    ItemInfo(
-                      label: 'Blood Group',
-                      value: _bloodGroup,
-                    ),
-                    ItemInfo(
-                      label: 'Place of Birth',
-                      value: _placeOfBirth,
-                    ),
-                    ItemInfo(
-                      label: 'Issue Date',
-                      value: _issueDate,
-                    ),
+                    ItemInfo(label: 'ঠিকানা', value: _address),
+                    ItemInfo(label: 'Blood Group', value: _bloodGroup),
+                    ItemInfo(label: 'Place of Birth', value: _placeOfBirth),
+                    ItemInfo(label: 'Issue Date', value: _issueDate),
                     RawTextScreen(recognizedText: _recognizedText),
                     const SizedBox(height: 20),
                   ],
@@ -318,13 +311,119 @@ class _BackSideScreenState extends State<BackSideScreen> {
               ),
             ),
 
-          if (_isProcessing)
-            Container(
-              padding: const EdgeInsets.all(16),
-              child: const CircularProgressIndicator(),
+          if (_showParsedData && !_isProcessing)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
+              child: AppButton.primary(
+                label: 'Next',
+                onPressed: _handleLiveness,
+              ),
             ),
         ],
       ),
+    );
+  }
+
+  Future<void> _handleLiveness() async {
+    setState(() {
+      _isProcessing = true;
+    });
+
+    try {
+      // Check camera permission
+      final cameraStatus = await Permission.camera.request();
+
+      if (!cameraStatus.isGranted) {
+        _showPermissionDeniedDialog();
+        return;
+      }
+
+      final cameras = await availableCameras();
+      if (cameras.isEmpty) {
+        _showNoCameraDialog();
+        return;
+      }
+
+      final result = await Navigator.of(
+        context,
+      ).push(MaterialPageRoute(builder: (_) => const FaceDetectionPage()));
+
+      if (result == true && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Face verification completed successfully!'),
+            backgroundColor: Colors.green,
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Error: ${e.toString()}'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isProcessing = false;
+        });
+      }
+    }
+  }
+
+  void _showPermissionDeniedDialog() {
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (BuildContext context) {
+        return AlertDialog(
+          title: const Text('Permission Required'),
+          content: const Text(
+            'Camera access is required for identity verification. Please grant camera permission to continue.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () {
+                Navigator.of(context).pop();
+              },
+              child: const Text('Cancel'),
+            ),
+            ElevatedButton(
+              onPressed: () async {
+                Navigator.of(context).pop();
+
+                await openAppSettings();
+              },
+              child: const Text('Open Settings'),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  void _showNoCameraDialog() {
+    showDialog(
+      context: context,
+      builder: (BuildContext context) {
+        return AlertDialog(
+          title: const Text('Camera Not Available'),
+          content: const Text(
+            'No camera is available on this device. Please ensure your device has a working camera.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () {
+                Navigator.of(context).pop();
+              },
+              child: const Text('OK'),
+            ),
+          ],
+        );
+      },
     );
   }
 }

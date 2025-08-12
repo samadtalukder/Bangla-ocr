@@ -8,6 +8,8 @@ import 'package:flutter/material.dart';
 import 'package:google_mlkit_text_recognition/google_mlkit_text_recognition.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../widget/app_button.dart';
+
 class FrontSideScreen extends StatefulWidget {
   const FrontSideScreen({super.key});
 
@@ -368,24 +370,13 @@ class _FrontSideScreenState extends State<FrontSideScreen> {
           if (_showParsedData && !_isProcessing)
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
-              child: SizedBox(
-                width: double.infinity,
-                child: ElevatedButton.icon(
-                  label: const Text('Continue'),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.green,
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(vertical: 12),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                  ),
-                  onPressed: () {
-                    Navigator.of(
-                      context,
-                    ).push(MaterialPageRoute(builder: (_) => BackSideScreen()));
-                  },
-                ),
+              child: AppButton.primary(
+                label: 'Next',
+                onPressed: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const BackSideScreen()),
+                  );
+                },
               ),
             ),
         ],
