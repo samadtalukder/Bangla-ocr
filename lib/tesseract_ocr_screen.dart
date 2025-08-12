@@ -1,60 +1,106 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
-import 'package:flutter_tesseract_ocr/flutter_tesseract_ocr.dart';
+import 'package:flutter_tesseract_ocr/android_ios.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
 
-class TesseractOCR {
-  static const _lang = 'ben';
-  static const _assetPath = 'assets/tessdata/ben.traineddata';
-
-  static Future<String> extractText(String imagePath) async {
-    final tessDataDir = await _ensureTessData();
-    return FlutterTesseractOcr.extractText(
-      imagePath,
-      language: _lang,
-      args: {
-        'psm': '3',
-        'oem': '1',
-        'tessdata': tessDataDir,
-        'preserve_interword_spaces': '1',
-      },
-    );
-  }
-
-  static Future<String> _ensureTessData() async {
-    final appDir = await getApplicationSupportDirectory();
-    final tessDir = Directory('${appDir.path}/tessdata');
-    if (!await tessDir.exists()) {
-      await tessDir.create(recursive: true);
-    }
-    final trainedData = File('${tessDir.path}/ben.traineddata');
-    if (!await trainedData.exists()) {
-      final bytes = await rootBundle.load(_assetPath);
-      await trainedData.writeAsBytes(
-        bytes.buffer.asUint8List(bytes.offsetInBytes, bytes.lengthInBytes),
-        flush: true,
-      );
-    }
-    return tessDir.path;
-  }
-}
-
-class TesseractOCRScreen extends StatefulWidget {
-  const TesseractOCRScreen({super.key});
-
+class TesseractMixedOCRScreen extends StatefulWidget {
   @override
-  _TesseractOCRScreenState createState() => _TesseractOCRScreenState();
+  _TesseractMixedOCRScreenState createState() => _TesseractMixedOCRScreenState();
 }
 
-class _TesseractOCRScreenState extends State<TesseractOCRScreen> {
+class _TesseractMixedOCRScreenState extends State<TesseractMixedOCRScreen> {
   File? _image;
   String _extractedText = '';
   bool _isProcessing = false;
+  bool _isInitialized = false;
+  String _status = 'Initializing...';
+
+  @override
+  void initState() {
+    super.initState();
+    _initializeTesseract();
+  }
+
+  Future<void> _initializeTesseract() async {
+    try {
+      setState(() {
+        _status = 'Downloading language data...';
+      });
+
+      // Download Bengali and English language data
+      await _downloadLanguageData();
+
+      setState(() {
+        _isInitialized = true;
+        _status = 'Ready to scan!';
+      });
+    } catch (e) {
+      setState(() {
+        _status = 'Initialization failed: $e';
+      });
+    }
+  }
+
+  Future<void> _downloadLanguageData() async {
+    try {
+      // Get the application documents directory
+      final Directory appDocDir = await getApplicationDocumentsDirectory();
+      final String tessDataPath = '${appDocDir.path}/tessdata';
+
+      // Create tessdata directory
+      await Directory(tessDataPath).create(recursive: true);
+
+      // Download Bengali language data if not exists
+      final String benFile = '$tessDataPath/ben.traineddata';
+      if (!await File(benFile).exists()) {
+        setState(() {
+          _status = 'Downloading Bengali language data...';
+        });
+        await _downloadFile(
+            'https://github.com/tesseract-ocr/tessdata/raw/master/ben.traineddata',
+            benFile
+        );
+      }
+
+      // Download English language data if not exists
+      final String engFile = '$tessDataPath/eng.traineddata';
+      if (!await File(engFile).exists()) {
+        setState(() {
+          _status = 'Downloading English language data...';
+        });
+        await _downloadFile(
+            'https://github.com/tesseract-ocr/tessdata/raw/master/eng.traineddata',
+            engFile
+        );
+      }
+
+    } catch (e) {
+      throw Exception('Failed to download language data: $e');
+    }
+  }
+
+  Future<void> _downloadFile(String url, String filePath) async {
+    final HttpClient client = HttpClient();
+    try {
+      final HttpClientRequest request = await client.getUrl(Uri.parse(url));
+      final HttpClientResponse response = await request.close();
+      final File file = File(filePath);
+      final IOSink sink = file.openWrite();
+      await response.pipe(sink);
+      await sink.close();
+    } finally {
+      client.close();
+    }
+  }
 
   Future<void> _pickImage(ImageSource source) async {
+    if (!_isInitialized) {
+      _showError('OCR is not initialized yet');
+      return;
+    }
+
     try {
       final ImagePicker picker = ImagePicker();
       final XFile? pickedFile = await picker.pickImage(
@@ -77,18 +123,50 @@ class _TesseractOCRScreenState extends State<TesseractOCRScreen> {
   }
 
   Future<void> _extractText() async {
-    if (_image == null) return;
+    if (_image == null || !_isInitialized) return;
 
     setState(() {
       _isProcessing = true;
+      _status = 'Extracting text...';
     });
 
     try {
-      String extractedText = await TesseractOCR.extractText(_image!.path);
+
+      String extractedText = await FlutterTesseractOcr.extractText(
+          _image!.path,
+          language: 'ben+eng', // Bengali + English
+          args: {
+            "psm": "6", // Uniform block of text
+            "preserve_interword_spaces": "1",
+          }
+      );
+
+      if (extractedText.trim().isEmpty) {
+        extractedText = await FlutterTesseractOcr.extractText(
+            _image!.path,
+            language: 'eng',
+            args: {
+              "psm": "6",
+              "preserve_interword_spaces": "1",
+            }
+        );
+      }
+
+      if (extractedText.trim().isEmpty) {
+        extractedText = await FlutterTesseractOcr.extractText(
+            _image!.path,
+            language: 'ben',
+            args: {
+              "psm": "6",
+              "preserve_interword_spaces": "1",
+            }
+        );
+      }
 
       setState(() {
         _extractedText = extractedText.trim();
         _isProcessing = false;
+        _status = 'Text extraction completed';
       });
 
       if (_extractedText.isEmpty) {
@@ -98,6 +176,7 @@ class _TesseractOCRScreenState extends State<TesseractOCRScreen> {
     } catch (e) {
       setState(() {
         _isProcessing = false;
+        _status = 'Ready to scan!';
       });
       _showError('Error extracting text: $e');
     }
@@ -108,17 +187,18 @@ class _TesseractOCRScreenState extends State<TesseractOCRScreen> {
       SnackBar(
         content: Text(message),
         backgroundColor: Colors.red,
+        duration: Duration(seconds: 3),
       ),
     );
   }
-
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text('Bangla OCR'),
-        backgroundColor: Colors.blue,
+        title: Text('Bangla OCR (On-device)'),
+        backgroundColor: Colors.deepPurple,
+        foregroundColor: Colors.white,
       ),
       body: SingleChildScrollView(
         padding: EdgeInsets.all(16),
@@ -129,21 +209,23 @@ class _TesseractOCRScreenState extends State<TesseractOCRScreen> {
               mainAxisAlignment: MainAxisAlignment.spaceEvenly,
               children: [
                 ElevatedButton.icon(
-                  onPressed: () => _pickImage(ImageSource.camera),
+                  onPressed: _isInitialized ? () => _pickImage(ImageSource.camera) : null,
                   icon: Icon(Icons.camera_alt),
                   label: Text('Camera'),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.blue,
+                    backgroundColor: Colors.deepPurple,
                     foregroundColor: Colors.white,
+                    disabledBackgroundColor: Colors.grey,
                   ),
                 ),
                 ElevatedButton.icon(
-                  onPressed: () => _pickImage(ImageSource.gallery),
+                  onPressed: _isInitialized ? () => _pickImage(ImageSource.gallery) : null,
                   icon: Icon(Icons.photo_library),
                   label: Text('Gallery'),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.green,
+                    backgroundColor: Colors.teal,
                     foregroundColor: Colors.white,
+                    disabledBackgroundColor: Colors.grey,
                   ),
                 ),
               ],
@@ -171,7 +253,7 @@ class _TesseractOCRScreenState extends State<TesseractOCRScreen> {
             ],
 
             if (_isProcessing) ...[
-              CircularProgressIndicator(),
+              CircularProgressIndicator(color: Colors.deepPurple),
               SizedBox(height: 10),
               Text('Processing image...'),
               SizedBox(height: 20),
@@ -203,8 +285,6 @@ class _TesseractOCRScreenState extends State<TesseractOCRScreen> {
                 ),
               ),
             ],
-
-            SizedBox(height: 20),
           ],
         ),
       ),
