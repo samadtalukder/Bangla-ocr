@@ -9,6 +9,7 @@ import 'package:google_mlkit_text_recognition/google_mlkit_text_recognition.dart
 import 'package:image_picker/image_picker.dart';
 
 import '../widget/app_button.dart';
+import 'nid_extractor_helper.dart';
 
 class FrontSideScreen extends StatefulWidget {
   const FrontSideScreen({super.key});
@@ -33,6 +34,8 @@ class _FrontSideScreenState extends State<FrontSideScreen> {
   String _recognizedText = '';
   bool _isProcessing = false;
   bool _showParsedData = false;
+  String _processedText = '';
+  NidData? _nidData;
 
   @override
   void initState() {
@@ -58,6 +61,7 @@ class _FrontSideScreenState extends State<FrontSideScreen> {
         setState(() {
           _selectedImage = File(pickedFile.path);
           _recognizedText = '';
+          _processedText = '';
           _clearParsedData();
         });
 
@@ -75,6 +79,7 @@ class _FrontSideScreenState extends State<FrontSideScreen> {
     setState(() {
       _isProcessing = true;
       _recognizedText = 'Processing...';
+      _processedText = 'Processing...';
     });
 
     try {
@@ -96,6 +101,7 @@ class _FrontSideScreenState extends State<FrontSideScreen> {
     } catch (e) {
       setState(() {
         _recognizedText = 'Error processing image: $e';
+        _processedText = 'Error processing image: $e';
         _isProcessing = false;
       });
     }
@@ -113,7 +119,7 @@ class _FrontSideScreenState extends State<FrontSideScreen> {
     String dob = '';
     String nid = '';
 
-    for (int i = 0; i < lines.length; i++) {
+    /*for (int i = 0; i < lines.length; i++) {
       String currentLine = lines[i];
 
       print(currentLine);
@@ -247,14 +253,18 @@ class _FrontSideScreenState extends State<FrontSideScreen> {
           }
         }
       }
-    }
+    }*/
 
-    nameBengali = nameBengali.trim();
-    nameEnglish = nameEnglish.trim();
-    father = father.trim();
-    mother = mother.trim();
-    dob = dob.trim();
-    nid = nid.trim();
+    NidData? processedData = NidParser.parse(text);
+    _nidData = processedData!;
+    _processedText = processedData.toString();
+
+    nameBengali = nameBengali.trim().isEmpty ? (_nidData?.nameBangla ?? '') : nameBengali.trim();
+    nameEnglish = nameEnglish.trim().isEmpty ? (_nidData?.nameEnglish ?? '') : nameEnglish.trim();
+    father = father.trim().isEmpty ? (_nidData?.father ?? '') : father.trim();
+    mother = mother.trim().isEmpty ? (_nidData?.mother ?? '') : mother.trim();
+    dob = dob.trim().isEmpty ? (_nidData?.dob ?? '') : dob.trim();
+    nid = nid.trim().isEmpty ? (_nidData?.nid ?? '') : nid.trim();
 
     setState(() {
       _nameBengali = nameBengali;
@@ -355,6 +365,7 @@ class _FrontSideScreenState extends State<FrontSideScreen> {
                     ItemInfo(label: 'Date of Birth', value: _dob),
                     ItemInfo(label: 'NID Number', value: _nid),
                     RawTextScreen(recognizedText: _recognizedText),
+                    RawTextScreen(recognizedText: _processedText),
                     const SizedBox(height: 20),
                   ],
                 ),
