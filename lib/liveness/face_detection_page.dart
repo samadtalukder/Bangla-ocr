@@ -205,10 +205,11 @@ class _FaceDetectionPageState extends State<FaceDetectionPage> {
                     child: Column(
                       children: [
                         Text(
-                          'Please ${getActionDescription(challengeActions[currentActionIndex])}',
+                          '${getActionDescriptionBN(challengeActions[currentActionIndex])}',
                           style: const TextStyle(
                             color: Colors.white,
-                            fontSize: 18,
+                            fontSize: 24,
+                            fontWeight: FontWeight.bold
                           ),
                           textAlign: TextAlign.center,
                         ),
@@ -267,6 +268,21 @@ class _FaceDetectionPageState extends State<FaceDetectionPage> {
         return 'look right';
       case 'lookLeft':
         return 'look left';
+      default:
+        return '';
+    }
+  }
+  // Get the description of the current challenge action
+  String getActionDescriptionBN(String action) {
+    switch (action) {
+      case 'smile':
+        return 'মৃদু হাসুন';
+      case 'blink':
+        return 'চোখের পাতা নাড়ুন';
+      case 'lookRight':
+        return 'ডানে তাকান';
+      case 'lookLeft':
+        return 'বামে তাকান';
       default:
         return '';
     }

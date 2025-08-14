@@ -351,8 +351,8 @@ class _BackSideScreenState extends State<BackSideScreen> {
       if (result == true && mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('Face verification completed successfully!'),
-            backgroundColor: Colors.green,
+            content: Text('Liveliness checked successfully!'),
+            backgroundColor: Colors.red,
           ),
         );
       }

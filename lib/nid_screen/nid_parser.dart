@@ -41,37 +41,17 @@ class NewFormatNidParser {
       String? nid;
       String? dob;
 
-      for (int i = 0; i < lines.length; i++) {
-        String line = lines[i];
+      // Use range-based extraction
+      nameBangla = _extractBetweenMarkers(lines, ['নাম', 'মাম', 'নাাম'], ['Name']);
+      nameEnglish = _extractBetweenMarkers(lines, ['Name'], ['পিতা', 'মিতা', 'পিবা']);
+      father = _extractBetweenMarkers(lines, ['পিতা', 'মিতা', 'পিবা'], ['মাতা', 'মাবা']);
+      mother = _extractBetweenMarkers(lines, ['মাতা', 'মাবা'], ['Date of Birth', 'birth']);
 
-        if (line.contains('নাম') && !line.contains('Name')) {
-          nameBangla = _extractAfterPatternNewFormat(line, ['নাম', 'মাম', 'নাাম']);
-        }
+      // Extract date of birth
+      dob = _extractDateOfBirthFromLines(lines);
 
-        if (line.startsWith('Name') && !line.contains('নাম')) {
-          nameEnglish = _extractAfterColonNewFormat(line);
-        }
-
-        if (line.contains('পিতা') || line.contains('মিতা') || line.contains('পিবা')) {
-          father = _extractAfterPatternNewFormat(line, ['পিতা', 'মিতা', 'পিবা']);
-        }
-
-        if (line.contains('মাতা') || line.contains('মাবা')) {
-          mother = _extractAfterPatternNewFormat(line, ['মাতা', 'মাবা']);
-        }
-
-        if (line.contains('Date of Birth') || line.toLowerCase().contains('birth')) {
-          dob = _extractDateOfBirthNewFormat(line);
-        }
-
-        if (line.contains('NID No') || line.toLowerCase().contains('nid')) {
-          nid = _extractAndProcessNid(line);
-          // If NID not found on same line, check next line
-          if (nid == null && i + 1 < lines.length) {
-            nid = _extractAndProcessNid(lines[i + 1]);
-          }
-        }
-      }
+      // Extract NID
+      nid = _extractNidFromLines(lines);
 
       return NidData(
         nameBangla: nameBangla,
@@ -85,6 +65,125 @@ class NewFormatNidParser {
       print('Error parsing new format NID: $e');
       return null;
     }
+  }
+
+  // Extract content between two markers
+  static String? _extractBetweenMarkers(List<String> lines, List<String> startMarkers, List<String> endMarkers) {
+    int? startIndex;
+    int? endIndex;
+
+    // Find start marker
+    for (int i = 0; i < lines.length; i++) {
+      for (String marker in startMarkers) {
+        if (lines[i].contains(marker)) {
+          startIndex = i;
+          break;
+        }
+      }
+      if (startIndex != null) break;
+    }
+
+    if (startIndex == null) return null;
+
+    // Find end marker
+    for (int i = startIndex + 1; i < lines.length; i++) {
+      for (String marker in endMarkers) {
+        if (lines[i].contains(marker)) {
+          endIndex = i;
+          break;
+        }
+      }
+      if (endIndex != null) break;
+    }
+
+    // If no end marker found, take lines until end
+    if (endIndex == null) {
+      endIndex = lines.length;
+    }
+
+    // Extract content between markers
+    List<String> contentLines = [];
+    for (int i = startIndex + 1; i < endIndex; i++) {
+      String line = lines[i].trim();
+      if (line.isNotEmpty) {
+        contentLines.add(line);
+      }
+    }
+
+    return contentLines.isEmpty ? null : contentLines.join(' ').trim();
+  }
+
+  // Extract date of birth from lines
+  static String? _extractDateOfBirthFromLines(List<String> lines) {
+    for (String line in lines) {
+      if (line.contains('Date of Birth') || line.toLowerCase().contains('birth')) {
+        return _extractDateOfBirthNewFormat(line);
+      }
+    }
+    return null;
+  }
+
+  // Extract NID from lines
+  static String? _extractNidFromLines(List<String> lines) {
+    for (int i = 0; i < lines.length; i++) {
+      String line = lines[i];
+
+      if (line.contains('NID No') || line.toLowerCase().contains('nid')) {
+        String? nid = _extractAndProcessNidNewFormat(line);
+        if (nid != null) return nid;
+
+        // Check next line if not found on current line
+        if (i + 1 < lines.length) {
+          nid = _extractAndProcessNidNewFormat(lines[i + 1]);
+          if (nid != null) return nid;
+        }
+      }
+    }
+
+    // If no "NID No" marker found, look for any line with digit patterns
+    for (String line in lines) {
+      String? nid = _extractAndProcessNidNewFormat(line);
+      if (nid != null) return nid;
+    }
+
+    return null;
+  }
+
+  // NID extraction method for spaced 10-digit NIDs
+  static String? _extractAndProcessNidNewFormat(String line) {
+    print('DEBUG (NewFormat): Starting NID extraction from: $line');
+
+    // Priority 1: Look for 3+3+4 pattern (like "506 453 8415")
+    RegExp pattern334 = RegExp(r'\b(\d{3})\s+(\d{3})\s+(\d{4})\b');
+    Match? match = pattern334.firstMatch(line);
+    if (match != null) {
+      String cleanNid = '${match.group(1)}${match.group(2)}${match.group(3)}';
+      print('DEBUG (NewFormat): Found 3+3+4 pattern, clean NID: $cleanNid');
+      return cleanNid;
+    }
+
+    // Priority 2: Look for other spaced 10-digit patterns
+    RegExp spacedTenDigit = RegExp(r'\b(\d+)\s+(\d+)(?:\s+(\d+))?(?:\s+(\d+))?\b');
+    Iterable<Match> spacedMatches = spacedTenDigit.allMatches(line);
+    for (Match spacedMatch in spacedMatches) {
+      String fullMatch = spacedMatch.group(0)!;
+      String cleanCandidate = fullMatch.replaceAll(RegExp(r'\s+'), '');
+      if (cleanCandidate.length == 10) {
+        print('DEBUG (NewFormat): Found spaced 10-digit pattern: $fullMatch -> $cleanCandidate');
+        return cleanCandidate;
+      }
+    }
+
+    // Priority 3: Look for continuous 10-digit number
+    RegExp continuous10 = RegExp(r'\b(\d{10})\b');
+    match = continuous10.firstMatch(line);
+    if (match != null) {
+      print('DEBUG (NewFormat): Found continuous 10-digit: ${match.group(1)}');
+      return match.group(1);
+    }
+
+    // Priority 4: Fall back to existing logic for longer NIDs
+    return _extractAndProcessNid(line);
   }
 }
 
