@@ -32,7 +32,11 @@ Date of Birth: $dob
 class NewFormatNidParser {
   static NidData? parse(String ocrText) {
     try {
-      final lines = ocrText.split('\n').map((line) => line.trim()).where((line) => line.isNotEmpty).toList();
+      final lines = ocrText
+          .split('\n')
+          .map((line) => line.trim())
+          .where((line) => line.isNotEmpty)
+          .toList();
 
       String? nameBangla;
       String? nameEnglish;
@@ -42,10 +46,26 @@ class NewFormatNidParser {
       String? dob;
 
       // Use range-based extraction
-      nameBangla = _extractBetweenMarkers(lines, ['নাম', 'মাম', 'নাাম'], ['Name']);
-      nameEnglish = _extractBetweenMarkers(lines, ['Name'], ['পিতা', 'মিতা', 'পিবা']);
-      father = _extractBetweenMarkers(lines, ['পিতা', 'মিতা', 'পিবা'], ['মাতা', 'মাবা']);
-      mother = _extractBetweenMarkers(lines, ['মাতা', 'মাবা'], ['Date of Birth', 'birth']);
+      nameBangla = _extractBetweenMarkers(
+        lines,
+        ['নাম', 'মাম', 'নাাম'],
+        ['Name'],
+      );
+      nameEnglish = _extractBetweenMarkers(
+        lines,
+        ['Name'],
+        ['পিতা', 'মিতা', 'পিবা'],
+      );
+      father = _extractBetweenMarkers(
+        lines,
+        ['পিতা', 'মিতা', 'পিবা'],
+        ['মাতা', 'মাবা'],
+      );
+      mother = _extractBetweenMarkers(
+        lines,
+        ['মাতা', 'মাবা'],
+        ['Date of Birth', 'birth'],
+      );
 
       // Extract date of birth
       dob = _extractDateOfBirthFromLines(lines);
@@ -68,7 +88,11 @@ class NewFormatNidParser {
   }
 
   // Extract content between two markers
-  static String? _extractBetweenMarkers(List<String> lines, List<String> startMarkers, List<String> endMarkers) {
+  static String? _extractBetweenMarkers(
+    List<String> lines,
+    List<String> startMarkers,
+    List<String> endMarkers,
+  ) {
     int? startIndex;
     int? endIndex;
 
@@ -116,7 +140,8 @@ class NewFormatNidParser {
   // Extract date of birth from lines
   static String? _extractDateOfBirthFromLines(List<String> lines) {
     for (String line in lines) {
-      if (line.contains('Date of Birth') || line.toLowerCase().contains('birth')) {
+      if (line.contains('Date of Birth') ||
+          line.toLowerCase().contains('birth')) {
         return _extractDateOfBirthNewFormat(line);
       }
     }
@@ -163,13 +188,17 @@ class NewFormatNidParser {
     }
 
     // Priority 2: Look for other spaced 10-digit patterns
-    RegExp spacedTenDigit = RegExp(r'\b(\d+)\s+(\d+)(?:\s+(\d+))?(?:\s+(\d+))?\b');
+    RegExp spacedTenDigit = RegExp(
+      r'\b(\d+)\s+(\d+)(?:\s+(\d+))?(?:\s+(\d+))?\b',
+    );
     Iterable<Match> spacedMatches = spacedTenDigit.allMatches(line);
     for (Match spacedMatch in spacedMatches) {
       String fullMatch = spacedMatch.group(0)!;
       String cleanCandidate = fullMatch.replaceAll(RegExp(r'\s+'), '');
       if (cleanCandidate.length == 10) {
-        print('DEBUG (NewFormat): Found spaced 10-digit pattern: $fullMatch -> $cleanCandidate');
+        print(
+          'DEBUG (NewFormat): Found spaced 10-digit pattern: $fullMatch -> $cleanCandidate',
+        );
         return cleanCandidate;
       }
     }
@@ -190,7 +219,11 @@ class NewFormatNidParser {
 class OldFormatNidParser {
   static NidData? parse(String ocrText) {
     try {
-      final lines = ocrText.split('\n').map((line) => line.trim()).where((line) => line.isNotEmpty).toList();
+      final lines = ocrText
+          .split('\n')
+          .map((line) => line.trim())
+          .where((line) => line.isNotEmpty)
+          .toList();
 
       String? nameBangla;
       String? nameEnglish;
@@ -202,7 +235,8 @@ class OldFormatNidParser {
       for (int i = 0; i < lines.length; i++) {
         String line = lines[i];
 
-        if ((line.contains('নাম:') || line.contains('নাম ;')) && !line.contains('Name:')) {
+        if ((line.contains('নাম:') || line.contains('নাম ;')) &&
+            !line.contains('Name:')) {
           nameBangla = _extractAfterColonOrSemicolon(line);
         }
 
@@ -210,7 +244,9 @@ class OldFormatNidParser {
           nameEnglish = _extractAfterColon(line);
         }
 
-        if (line.contains('পিতা;') || line.contains('পিতা:') || line.contains('পিতা ')) {
+        if (line.contains('পিতা;') ||
+            line.contains('পিতা:') ||
+            line.contains('পিতা ')) {
           father = _extractAfterPattern(line, ['পিতা;', 'পিতা:', 'পিতা']);
         }
 
@@ -218,12 +254,15 @@ class OldFormatNidParser {
           mother = _extractAfterPattern(line, ['মাতা:', 'মাতা']);
         }
 
-        if (line.contains('Date of Birth:') || line.toLowerCase().contains('birth:')) {
+        if (line.contains('Date of Birth:') ||
+            line.toLowerCase().contains('birth:')) {
           dob = _extractDateOfBirth(line);
         }
 
-        if (line.contains('ID NO:') || line.toLowerCase().contains('id no') ||
-            line.toLowerCase().contains('id:') || _containsLongNidPattern(line)) {
+        if (line.contains('ID NO:') ||
+            line.toLowerCase().contains('id no') ||
+            line.toLowerCase().contains('id:') ||
+            _containsLongNidPattern(line)) {
           nid = _extractAndProcessNid(line);
           // If NID not found on same line, check next line
           if (nid == null && i + 1 < lines.length) {
@@ -295,7 +334,9 @@ String? _extractAndProcessNid(String line) {
 
   // Remove all whitespace and get clean digits
   String cleanNid = rawNid.replaceAll(RegExp(r'\s+'), '');
-  print('DEBUG: Clean NID: $cleanNid (length: ${cleanNid.length})'); // Debug print
+  print(
+    'DEBUG: Clean NID: $cleanNid (length: ${cleanNid.length})',
+  ); // Debug print
 
   // Check if it's 10 digit or non-10 digit and process accordingly
   if (cleanNid.length == 10) {
@@ -326,7 +367,8 @@ String? _extractRawNid(String line) {
   RegExp pattern4333 = RegExp(r'\b(\d{4})\s+(\d{3})\s+(\d{3})\s+(\d{3})\b');
   match = pattern4333.firstMatch(line);
   if (match != null) {
-    String result = '${match.group(1)} ${match.group(2)} ${match.group(3)} ${match.group(4)}';
+    String result =
+        '${match.group(1)} ${match.group(2)} ${match.group(3)} ${match.group(4)}';
     print('DEBUG: Found 4+3+3+3 pattern: $result'); // Debug print
     return result;
   }
@@ -338,7 +380,9 @@ String? _extractRawNid(String line) {
     String candidate = flexMatch.group(1)!;
     String cleanCandidate = candidate.replaceAll(RegExp(r'\s+'), '');
     if (cleanCandidate.length >= 10 && cleanCandidate.length <= 17) {
-      print('DEBUG: Found flexible pattern: $candidate (clean: $cleanCandidate)'); // Debug print
+      print(
+        'DEBUG: Found flexible pattern: $candidate (clean: $cleanCandidate)',
+      ); // Debug print
       return candidate;
     }
   }
@@ -406,8 +450,13 @@ String? _extractAfterPatternNewFormat(String line, List<String> patterns) {
 }
 
 String? _extractDateOfBirthNewFormat(String line) {
-  RegExp datePattern = RegExp(r'\b(\d{1,2})\s+(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\s+(\d{4})\b', caseSensitive: false);
-  RegExp numericDatePattern = RegExp(r'\b(\d{1,2})[/\-](\d{1,2})[/\-](\d{4})\b');
+  RegExp datePattern = RegExp(
+    r'\b(\d{1,2})\s+(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\s+(\d{4})\b',
+    caseSensitive: false,
+  );
+  RegExp numericDatePattern = RegExp(
+    r'\b(\d{1,2})[/\-](\d{1,2})[/\-](\d{4})\b',
+  );
 
   Match? match = datePattern.firstMatch(line);
   if (match != null) {
@@ -445,8 +494,13 @@ String? _extractAfterPattern(String line, List<String> patterns) {
 }
 
 String? _extractDateOfBirth(String line) {
-  RegExp datePattern = RegExp(r'\b(\d{1,2})\s+(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\s+(\d{4})\b', caseSensitive: false);
-  RegExp numericDatePattern = RegExp(r'\b(\d{1,2})[/\-](\d{1,2})[/\-](\d{4})\b');
+  RegExp datePattern = RegExp(
+    r'\b(\d{1,2})\s+(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\s+(\d{4})\b',
+    caseSensitive: false,
+  );
+  RegExp numericDatePattern = RegExp(
+    r'\b(\d{1,2})[/\-](\d{1,2})[/\-](\d{4})\b',
+  );
 
   Match? match = datePattern.firstMatch(line);
   if (match != null) {

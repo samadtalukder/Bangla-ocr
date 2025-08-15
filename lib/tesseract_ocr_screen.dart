@@ -1,3 +1,4 @@
+/*
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -290,4 +291,4 @@ class _TesseractMixedOCRScreenState extends State<TesseractMixedOCRScreen> {
       ),
     );
   }
-}
+}*/
